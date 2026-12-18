@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Volumenstrom-Simulator SHK</title>
+<style>
+:root{
+  --bg:#f1f4f8; --card:#ffffff; --ink:#1d2733; --muted:#5b6878; --line:#d8dee6;
+  --head:#0b3d6b; --accent:#0b6bcb;
+  --c-d:#d9480f; --c-v:#1971c2; --c-a:#2b8a3e; --c-q:#862e9c;
+  --ok:#2b8a3e; --ok-bg:#ebfbee; --warn:#e67700; --warn-bg:#fff4e6; --bad:#c92a2a; --bad-bg:#fff5f5;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--ink);font-size:17px;line-height:1.45}
+header{background:var(--head);color:#fff;padding:14px 20px 10px}
+header h1{margin:0;font-size:1.55rem;letter-spacing:.2px}
+header p{margin:2px 0 0;opacity:.85;font-size:.95rem}
+nav{display:flex;gap:4px;flex-wrap:wrap;background:var(--head);padding:6px 16px 0}
+nav button{font:inherit;font-size:.98rem;border:0;background:rgba(255,255,255,.12);color:#fff;padding:9px 16px;border-radius:8px 8px 0 0;cursor:pointer}
+nav button:hover{background:rgba(255,255,255,.22)}
+nav button.active{background:var(--bg);color:var(--head);font-weight:600}
+main{max-width:1250px;margin:0 auto;padding:16px}
+.tab{display:none}
+.tab.active{display:block}
+.grid{display:grid;grid-template-columns:330px minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:880px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+.card h2{margin:0 0 12px;font-size:1.15rem}
+.card h3{margin:0 0 8px;font-size:1.05rem}
+label.field{display:block;margin-bottom:14px;font-weight:600}
+label.field .row{display:flex;justify-content:space-between;align-items:baseline}
+select,input[type=text],input[type=number]{display:block;width:100%;margin-top:4px;font:inherit;padding:8px 10px;border:1px solid #b8c2cc;border-radius:8px;background:#fff;color:var(--ink)}
+input[type=range]{width:100%;margin-top:6px;accent-color:var(--c-v)}
+output{font-weight:700}
+.info{background:#f8f9fb;border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:.93rem;margin-bottom:14px}
+.btn{font:inherit;border:0;border-radius:8px;padding:9px 16px;background:var(--accent);color:#fff;cursor:pointer;font-weight:600}
+.btn:hover{filter:brightness(1.08)}
+.btn.sec{background:#e7ecf2;color:var(--ink)}
+.btn.small{padding:5px 12px;font-size:.88rem}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.canvasbox{position:relative;padding:10px}
+.canvasbox canvas{width:100%;height:260px;display:block;border-radius:8px;background:#fbfdff}
+.canvasbox.tall canvas{height:310px}
+.canvasbox .pause{margin-top:8px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.slab{font-size:.85rem;color:var(--muted)}
+.sval{font-size:1.4rem;font-weight:700;font-variant-numeric:tabular-nums}
+.c-d{color:var(--c-d)} .c-v{color:var(--c-v)} .c-a{color:var(--c-a)} .c-q{color:var(--c-q)}
+.fblock{margin-bottom:18px}
+.fblock:last-child{margin-bottom:0}
+.frow{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:8px 0;border-bottom:1px dashed var(--line)}
+.frow:last-child{border-bottom:0}
+.flab{width:100px;flex:none;font-size:.82rem;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+.formel{font-family:"Cambria Math",Cambria,"Times New Roman",serif;font-size:1.3rem;display:inline-block;line-height:1.7;word-spacing:.08em}
+.fhint{font-size:.85rem;color:var(--muted);flex-basis:100%;padding-left:114px}
+@media (max-width:600px){.fhint{padding-left:0}.flab{width:100%}}
+.frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 .1em}
+.frac>span:first-child{border-bottom:1.5px solid currentColor;padding:0 .25em .05em}
+.frac>span:last-child{padding:.05em .25em 0}
+.vdot{position:relative;display:inline-block}
+.vdot::before{content:"";position:absolute;top:.02em;left:55%;width:.17em;height:.17em;border-radius:50%;background:currentColor;transform:translateX(-50%)}
+.sqrt{display:inline-flex;align-items:stretch;vertical-align:middle}
+.sqrt .rs{font-size:1.7em;line-height:1;align-self:center}
+.sqrt .rad{border-top:1.5px solid currentColor;padding:.15em .2em 0;display:inline-flex;align-items:center}
+.merk{border-left:5px solid var(--accent);background:#eef6ff}
+.merk p{margin:4px 0}
+.hinweis{font-size:.9rem;color:var(--muted)}
+.msg{padding:10px 14px;border-radius:8px;margin:10px 0;font-weight:600}
+.msg.ok{background:var(--ok-bg);color:var(--ok)}
+.msg.warn{background:var(--warn-bg);color:var(--warn)}
+.msg.bad{background:var(--bad-bg);color:var(--bad)}
+.msg.info{background:#e7f5ff;color:var(--c-v)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line)}
+th{font-size:.85rem;color:var(--muted);font-weight:600}
+td.num,th.num{text-align:right}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:#f5f8fc}
+tbody tr.sel{outline:2px solid var(--accent);outline-offset:-2px}
+tr.rec td:first-child::before{content:"★ ";color:var(--warn)}
+.badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:.82rem;font-weight:600}
+.badge.ok{background:var(--ok-bg);color:var(--ok)} .badge.warn{background:var(--warn-bg);color:var(--warn)} .badge.bad{background:var(--bad-bg);color:var(--bad)} .badge.mut{background:#f1f3f5;color:var(--muted)}
+.tablewrap{overflow-x:auto}
+.quiztext{font-size:1.12rem;margin:6px 0 14px}
+.answer{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.answer input,.answer select{width:auto;min-width:180px;flex:1 1 180px;margin:0}
+.answer .unit{font-weight:700}
+.score{display:flex;gap:18px;flex-wrap:wrap;font-weight:600}
+.score span b{font-size:1.3rem}
+@media print{nav,.btn,.pause{display:none}.tab{display:block!important;page-break-after:always}body{background:#fff}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Volumenstrom-Simulator</h1>
+  <p>Rohrquerschnitt · Fließgeschwindigkeit · Volumenstrom – für die SHK-Ausbildung</p>
+</header>
+<nav id="nav">
+  <button class="active" data-tab="t1">① Grundlagen V&#775; = A · v</button>
+  <button data-tab="t2">② Kontinuitätsgleichung</button>
+  <button data-tab="t3">③ Rohrdimensionierung</button>
+  <button data-tab="t4">④ Übungsmodus</button>
+</nav>
+
+<main>
+<!-- ===================== TAB 1 ===================== -->
+<section class="tab active" id="t1">
+  <div class="grid">
+    <div class="card">
+      <h2>Einstellungen</h2>
+      <label class="field">Rohrmaterial<select id="t1-mat"></select></label>
+      <label class="field">Rohrdimension<select id="t1-dim"></select></label>
+      <div class="info" id="t1-info"></div>
+      <label class="field"><span class="row"><span class="c-v">Fließgeschwindigkeit v</span><output id="t1-vout" class="c-v"></output></span>
+        <input type="range" id="t1-v" min="0.1" max="3" step="0.05" value="1"></label>
+    </div>
+    <div>
+      <div class="card canvasbox"><canvas id="t1-cv"></canvas><button class="btn sec small pause" data-sim="sim1">⏸ Pause</button></div>
+      <div class="stats" id="t1-res"></div>
+    </div>
+  </div>
+  <div class="card" id="t1-f"></div>
+  <div class="card merk">
+    <h3>Merke</h3>
+    <p>• Gerechnet wird immer mit dem <b>Innendurchmesser d<sub>i</sub></b> – nur dort fließt Wasser.</p>
+    <p>• Die Fläche wächst <b>quadratisch</b> mit dem Durchmesser: doppelter Durchmesser → vierfache Fläche → bei gleicher Geschwindigkeit <b>vierfacher Volumenstrom</b>.</p>
+    <p>• Einheiten: 1 m³ = 1 000 l &nbsp;·&nbsp; 1 h = 3 600 s &nbsp;·&nbsp; 1 m² = 1 000 000 mm²</p>
+  </div>
+</section>
+
+<!-- ===================== TAB 2 ===================== -->
+<section class="tab" id="t2">
+  <div class="grid">
+    <div class="card">
+      <h2>Einstellungen</h2>
+      <label class="field">Rohrmaterial<select id="t2-mat"></select></label>
+      <label class="field">Abschnitt 1 (links)<select id="t2-d1"></select></label>
+      <label class="field">Abschnitt 2 (rechts)<select id="t2-d2"></select></label>
+      <label class="field"><span class="row"><span class="c-v">Geschwindigkeit v<sub>1</sub></span><output id="t2-vout" class="c-v"></output></span>
+        <input type="range" id="t2-v" min="0.1" max="2.5" step="0.05" value="0.5"></label>
+      <div class="btnrow">
+        <button class="btn sec" id="t2-swap">⇄ Abschnitte tauschen</button>
+        <button class="btn sec" id="t2-reset">↺ Zähler zurücksetzen</button>
+      </div>
+    </div>
+    <div>
+      <div class="card canvasbox tall"><canvas id="t2-cv"></canvas><button class="btn sec small pause" data-sim="sim2">⏸ Pause</button></div>
+      <div class="stats" id="t2-res"></div>
+      <div id="t2-msg"></div>
+    </div>
+  </div>
+  <div class="card" id="t2-f"></div>
+  <div class="card merk">
+    <h3>Merke</h3>
+    <p>• Wasser ist (nahezu) <b>nicht zusammendrückbar</b>: Was vorne hineinfließt, muss hinten herauskommen. Der Volumenstrom ist in jedem Abschnitt <b>gleich groß</b>.</p>
+    <p>• Wird der Querschnitt kleiner, muss das Wasser <b>schneller</b> fließen – und umgekehrt.</p>
+    <p>• Die Zähler in der Animation zeigen: Durch beide Messebenen gehen gleich viele Wasserteilchen.</p>
+  </div>
+</section>
+
+<!-- ===================== TAB 3 ===================== -->
+<section class="tab" id="t3">
+  <div class="grid">
+    <div class="card">
+      <h2>Vorgaben</h2>
+      <label class="field">Benötigter Volumenstrom V&#775;
+        <span class="row" style="gap:8px"><input type="text" id="t3-q" value="1,0" inputmode="decimal" style="flex:1"><select id="t3-unit" style="width:110px"><option>m³/h</option><option>l/min</option><option>l/s</option></select></span></label>
+      <label class="field">Rohrmaterial<select id="t3-mat"></select></label>
+      <label class="field">Anwendung<select id="t3-anw"></select></label>
+      <label class="field"><span class="c-v">max. Fließgeschwindigkeit v<sub>max</sub> in m/s</span><input type="text" id="t3-vmax" value="0,8" inputmode="decimal"></label>
+      <p class="hinweis">Richtwerte für die Ausbildung. In der Praxis gelten Normvorgaben (z.&nbsp;B. DIN 1988-300 für Trinkwasser), Herstellerangaben und die Druckverlustberechnung. Zu hohe Geschwindigkeiten verursachen Strömungsgeräusche und hohen Druckverlust.</p>
+    </div>
+    <div>
+      <div id="t3-msg"></div>
+      <div class="card">
+        <h2>Alle Dimensionen im Vergleich <span class="hinweis">(Zeile anklicken → Animation)</span></h2>
+        <div class="tablewrap"><table>
+          <thead><tr><th>Dimension</th><th class="num">d<sub>i</sub> in mm</th><th class="num">A in mm²</th><th class="num">v in m/s</th><th>Bewertung</th></tr></thead>
+          <tbody id="t3-tab"></tbody>
+        </table></div>
+      </div>
+      <div class="card canvasbox"><canvas id="t3-cv"></canvas><button class="btn sec small pause" data-sim="sim3">⏸ Pause</button></div>
+    </div>
+  </div>
+  <div class="card" id="t3-f"></div>
+</section>
+
+<!-- ===================== TAB 4 ===================== -->
+<section class="tab" id="t4">
+  <div class="card">
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end;justify-content:space-between">
+      <label class="field" style="margin:0;min-width:260px">Aufgabentyp
+        <select id="q-typ">
+          <option value="mix">Gemischt (alle Typen)</option>
+          <option value="A">Volumenstrom berechnen</option>
+          <option value="B">Fließgeschwindigkeit berechnen</option>
+          <option value="C">Kontinuitätsgleichung</option>
+          <option value="D">Rohrdimension auswählen</option>
+        </select></label>
+      <div class="score" id="q-score"></div>
+      <button class="btn" id="q-new">Neue Aufgabe</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2 id="q-titel"></h2>
+    <div class="quiztext" id="q-text"></div>
+    <div class="answer" id="q-answer"></div>
+    <div id="q-feedback"></div>
+    <div class="btnrow"><button class="btn sec" id="q-show">Lösungsweg anzeigen</button></div>
+  </div>
+  <div class="card" id="q-loesung" style="display:none"></div>
+</section>
+</main>
+
+<script>
+'use strict';
+/* ============================================================
+   Grundlagen: Daten, Rechnen, Formatieren
+   ============================================================ */
+const $ = id => document.getElementById(id);
+const PI = Math.PI;
+const SPEED = 90;          // Animation: Pixel pro Sekunde je 1 m/s
+const ML_PRO_PUNKT = 0.25; // jeder Punkt steht für 0,25 ml Wasser
+
+const MATERIAL = {
+  cu: { name:'Kupfer (DIN EN 1057)', farbe:'#c8763a', rand:'#8a4a1c', kurz:l=>'Cu '+l, items:[
+    ['12 × 1',12,1],['15 × 1',15,1],['18 × 1',18,1],['22 × 1',22,1],
+    ['28 × 1,5',28,1.5],['35 × 1,5',35,1.5],['42 × 1,5',42,1.5],['54 × 2',54,2]]},
+  st: { name:'Stahl mittelschwer (DIN EN 10255)', farbe:'#8d959e', rand:'#495057', kurz:l=>l.split(' –')[0], items:[
+    ['DN 10 (3/8″) – 17,2 × 2,3',17.2,2.3],['DN 15 (1/2″) – 21,3 × 2,6',21.3,2.6],
+    ['DN 20 (3/4″) – 26,9 × 2,6',26.9,2.6],['DN 25 (1″) – 33,7 × 3,2',33.7,3.2],
+    ['DN 32 (1 1/4″) – 42,4 × 3,2',42.4,3.2],['DN 40 (1 1/2″) – 48,3 × 3,2',48.3,3.2],
+    ['DN 50 (2″) – 60,3 × 3,6',60.3,3.6]]},
+  mv: { name:'Mehrschichtverbund', farbe:'#d4d9de', rand:'#868e96', kurz:l=>'MV '+l, items:[
+    ['16 × 2',16,2],['20 × 2',20,2],['26 × 3',26,3],['32 × 3',32,3],['40 × 3,5',40,3.5],['50 × 4',50,4]]}
+};
+for (const k in MATERIAL) {
+  const m = MATERIAL[k];
+  m.items = m.items.map(([label,da,s]) => ({ label, da, s, di: Math.round((da-2*s)*10)/10, mat:k, kurz:m.kurz(label) }));
+}
+const item = (mat, idx) => MATERIAL[mat].items[+idx];
+
+const flaeche = di_mm => PI * (di_mm/1000) ** 2 / 4;          // m²
+const EINHEIT = { 'l/s':1e-3, 'l/min':1e-3/60, 'm³/h':1/3600 }; // Faktor → m³/s
+const toM3s = (x,u) => x * EINHEIT[u];
+const fromM3s = (q,u) => q / EINHEIT[u];
+
+function num(x, maxDec=2, minDec=0){ return x.toLocaleString('de-DE',{minimumFractionDigits:minDec, maximumFractionDigits:maxDec}); }
+const fix = (x,d) => num(x,d,d);
+function sig(x, n=4){ if(!isFinite(x)) return '–'; if(x===0) return '0'; return x.toLocaleString('de-DE',{maximumSignificantDigits:n}); }
+function parseNum(s){ s = String(s).trim().replace(/\s/g,'').replace(',', '.'); return s==='' ? NaN : Number(s); }
+const rnd = (a,b) => a + Math.random()*(b-a);
+const pick = arr => arr[Math.floor(Math.random()*arr.length)];
+const roundTo = (x,step) => Math.round(Math.round(x/step)*step*1000)/1000;
+
+/* ============================================================
+   Formel-Darstellung (HTML/CSS, offline)
+   ============================================================ */
+const frac = (a,b) => `<span class="frac"><span>${a}</span><span>${b}</span></span>`;
+const sqrt = x => `<span class="sqrt"><span class="rs">√</span><span class="rad">${x}</span></span>`;
+const c = (cls,x) => `<span class="${cls}">${x}</span>`;
+const VQ = c('c-q vdot','V');
+const UMR_HINT = { 'l/s':'1 m³ = 1 000 l', 'l/min':'1 m³ = 1 000 l und 1 min = 60 s → Faktor 60 000', 'm³/h':'1 h = 3 600 s' };
+const UMR_DIV  = { 'l/s':'1 000', 'l/min':'60 000', 'm³/h':'3 600' };
+
+function block(titel, rows){
+  return `<div class="fblock"><h3>${titel}</h3>` + rows.map(r =>
+    `<div class="frow"><span class="flab">${r[0]}</span><span class="formel">${r[1]}</span>${r[2]?`<span class="fhint">${r[2]}</span>`:''}</div>`).join('') + `</div>`;
+}
+const stat = (lab,val,cls='') => `<div class="stat"><div class="slab">${lab}</div><div class="sval ${cls}">${val}</div></div>`;
+
+function rowsFlaeche(di, idx=''){
+  const A = flaeche(di), Ai = c('c-a','A'+(idx?`<sub>${idx}</sub>`:'')), d = 'd'+(idx?`<sub>${idx}</sub>`:'');
+  return [
+    ['Formel',    `${Ai} = ${frac('π · '+c('c-d',d)+'<sup>2</sup>','4')}`, 'd = Innendurchmesser d<sub>i</sub>'],
+    ['Einsetzen', `${Ai} = ${frac('π · ('+c('c-d',num(di,1)+' mm')+')<sup>2</sup>','4')}`],
+    ['Ergebnis',  `${Ai} = ${c('c-a',fix(A*1e6,2)+' mm²')} = ${c('c-a',sig(A,4)+' m²')}`, 'mm² → m²: durch 1 000 000 teilen']
+  ];
+}
+function rowsVolumenstrom(A, v){
+  const Q = A*v;
+  return [
+    ['Formel',    `${VQ} = ${c('c-a','A')} · ${c('c-v','v')}`],
+    ['Einsetzen', `${VQ} = ${c('c-a',sig(A,4)+' m²')} · ${c('c-v',fix(v,2)+' m/s')}`],
+    ['Ergebnis',  `${VQ} = ${c('c-q',sig(Q,4)+' m³/s')}`, 'm² · m/s = m³/s'],
+    ['Umrechnen', `${VQ} = ${c('c-q',fix(Q*1000,3)+' l/s')} = ${c('c-q',fix(Q*60000,2)+' l/min')} = ${c('c-q',fix(Q*3600,3)+' m³/h')}`,
+                  'm³/s · 1 000 = l/s &nbsp;·&nbsp; m³/s · 60 000 = l/min &nbsp;·&nbsp; m³/s · 3 600 = m³/h']
+  ];
+}
+function rowUmrechnen(x, u){
+  const q = toM3s(x,u);
+  return ['Umrechnen', `${VQ} = ${num(x,3)} ${u} = ${frac(num(x,3), UMR_DIV[u])} m³/s = ${c('c-q',sig(q,4)+' m³/s')}`, UMR_HINT[u]];
+}
+function rowsGeschwindigkeit(Q, A){
+  return [
+    ['Formel',    `${c('c-v','v')} = ${frac(VQ, c('c-a','A'))}`, 'umgestellt aus V&#775; = A · v'],
+    ['Einsetzen', `${c('c-v','v')} = ${frac(c('c-q',sig(Q,4)+' m³/s'), c('c-a',sig(A,4)+' m²'))}`],
+    ['Ergebnis',  `${c('c-v','v')} = ${c('c-v',fix(Q/A,2)+' m/s')}`]
+  ];
+}
+function rowsKonti(d1, d2, v1){
+  const r = (d1/d2)**2, v2 = v1*r;
+  const D1 = c('c-d','d<sub>1</sub>'), D2 = c('c-d','d<sub>2</sub>'), V1 = c('c-v','v<sub>1</sub>'), V2 = c('c-v','v<sub>2</sub>');
+  return [
+    ['Formel',    `${c('c-a','A<sub>1</sub>')} · ${V1} = ${c('c-a','A<sub>2</sub>')} · ${V2} &nbsp;⇒&nbsp; ${V2} = ${V1} · ${frac(c('c-a','A<sub>1</sub>'),c('c-a','A<sub>2</sub>'))} = ${V1} · (${frac(D1,D2)})<sup>2</sup>`,
+                  'Da A = π · d² / 4 ist, kürzen sich π und 4 heraus – es bleibt das Durchmesser-Verhältnis zum Quadrat.'],
+    ['Einsetzen', `${V2} = ${c('c-v',fix(v1,2)+' m/s')} · (${frac(c('c-d',num(d1,1)+' mm'),c('c-d',num(d2,1)+' mm'))})<sup>2</sup>`],
+    ['Ergebnis',  `${V2} = ${fix(v1,2)} m/s · ${fix(r,3)} = ${c('c-v',fix(v2,2)+' m/s')}`]
+  ];
+}
+function rowsDim(Q, vmax){
+  const d = Math.sqrt(4*Q/(PI*vmax)), De = c('c-d','d<sub>erf</sub>');
+  return [
+    ['Formel',    `${De} = ${sqrt(frac('4 · '+VQ, 'π · '+c('c-v','v<sub>max</sub>')))}`, 'umgestellt aus V&#775; = A · v und A = π · d² / 4'],
+    ['Einsetzen', `${De} = ${sqrt(frac('4 · '+c('c-q',sig(Q,4)+' m³/s'), 'π · '+c('c-v',fix(vmax,2)+' m/s')))}`],
+    ['Ergebnis',  `${De} = ${sig(d,4)} m = ${c('c-d',fix(d*1000,1)+' mm')}`, 'Gewählt wird das kleinste Rohr, dessen Innendurchmesser mindestens d<sub>erf</sub> ist.']
+  ];
+}
+
+/* ============================================================
+   Rohr-Animation (Canvas)
+   Teilchen sitzen auf einer "Volumen-Koordinate" – dadurch gilt
+   die Kontinuitätsgleichung in der Animation exakt.
+   ============================================================ */
+const sims = [];
+const farbCache = {};
+function farbeV(v){ const h = Math.round(210 - 210*Math.min(v/2.5,1)); return farbCache[h] || (farbCache[h] = `hsl(${h},80%,45%)`); }
+
+class PipeSim {
+  constructor(cv, opts={}){
+    this.cv = cv; this.ctx = cv.getContext('2d');
+    this.top = opts.top ?? 48; this.bottom = opts.bottom ?? 32;
+    this.segs = []; this.Q = 0; this.paused = false; this.W = 0; this.H = 0;
+    this.offset = 0; this.parts = []; this.counts = []; this.markers = []; this.key = '';
+    sims.push(this);
+  }
+  setze(segs, Q){
+    const key = segs.map(s => s.mat+s.label).join('|');
+    if (key !== this.key){ this.key = key; this.dirty = true; }
+    this.segs = segs; this.Q = Q;
+  }
+  resetZaehler(){ this.counts = this.markers.map(() => 0); }
+  layout(){
+    const dpr = window.devicePixelRatio || 1, W = this.cv.clientWidth, H = this.cv.clientHeight;
+    this.cv.width = Math.round(W*dpr); this.cv.height = Math.round(H*dpr);
+    Object.assign(this, { W, H, dpr });
+    this.rw = Math.max(110, Math.min(220, W*0.22));
+    this.x0 = 14; this.x1 = W - this.rw - 14;
+    const L = this.L = Math.max(60, Math.floor(this.x1 - this.x0));
+    this.sc = (H - this.top - this.bottom) / 62;       // Pixel pro mm (fest → Größen vergleichbar)
+    this.cy = this.top + (H - this.top - this.bottom)/2;
+    const n = this.segs.length, taper = 30, m = L/2;
+    this.di = new Float64Array(L+1); this.s = new Float64Array(L+1); this.A = new Float64Array(L+1); this.cum = new Float64Array(L+1);
+    for (let i=0; i<=L; i++){
+      let d = this.segs[0].di, s = this.segs[0].s;
+      if (n === 2){
+        const t = Math.min(1, Math.max(0, (i-(m-taper/2))/taper));
+        d += (this.segs[1].di - d)*t; s += (this.segs[1].s - s)*t;
+      }
+      this.di[i] = d; this.s[i] = s; this.A[i] = PI*d*d/4;     // mm²
+      this.cum[i] = i ? this.cum[i-1] + (this.A[i-1]+this.A[i])/2 : 0;
+    }
+    this.Vtot = this.cum[L];
+    const ml = this.Vtot / this.sc / 1000;                     // mm²·px → mm³ → ml
+    const N = Math.min(3000, Math.max(8, Math.round(ml/ML_PRO_PUNKT)));
+    this.parts = [];
+    for (let k=0; k<N; k++){
+      let a, b; do { a = Math.random()*2-1; b = Math.random()*2-1; } while (a*a+b*b > 1);
+      this.parts.push({ base:(k+Math.random())/N*this.Vtot, y:b, z:a, i:0, last:null });
+    }
+    this.markers = n === 2 ? [L*0.22, L*0.78] : [];
+    this.resetZaehler();
+    this.positionen(false);
+    this.dirty = false;
+  }
+  uToI(u){
+    const cu = this.cum; let lo = 0, hi = this.L;
+    while (hi-lo > 1){ const mid = (lo+hi) >> 1; if (cu[mid] <= u) lo = mid; else hi = mid; }
+    const seg = cu[hi]-cu[lo]; return lo + (seg > 0 ? (u-cu[lo])/seg : 0);
+  }
+  positionen(zaehlen){
+    for (const p of this.parts){
+      let u = p.base + this.offset; if (u >= this.Vtot) u -= this.Vtot;
+      const i = this.uToI(u);
+      if (zaehlen && p.last !== null){
+        for (let k=0; k<this.markers.length; k++){
+          const mx = this.markers[k];
+          if (i >= p.last ? (p.last < mx && i >= mx) : (p.last < mx || i >= mx)) this.counts[k]++;
+        }
+      }
+      p.i = i; p.last = i;
+    }
+  }
+  step(dt){
+    if (!this.segs.length) return;
+    if (this.dirty || this.cv.clientWidth !== this.W || this.cv.clientHeight !== this.H) this.layout();
+    if (this.paused) return;
+    this.offset = (this.offset + this.Q*1e6*SPEED*dt) % this.Vtot;
+    this.positionen(true);
+  }
+  draw(){
+    if (!this.segs.length || !this.L) return;
+    const g = this.ctx, { W, H, sc, cy, x0, L } = this;
+    const mat = MATERIAL[this.segs[0].mat], n = this.segs.length;
+    g.setTransform(this.dpr,0,0,this.dpr,0,0); g.clearRect(0,0,W,H);
+    const yIn = i => this.di[i]/2*sc, yOut = i => (this.di[i]/2 + this.s[i])*sc;
+
+    // Wasser
+    g.beginPath();
+    for (let i=0; i<=L; i++) g.lineTo(x0+i, cy-yIn(i));
+    for (let i=L; i>=0; i--) g.lineTo(x0+i, cy+yIn(i));
+    g.closePath(); g.fillStyle = '#e3f2ff'; g.fill();
+    // Teilchen
+    for (const p of this.parts){
+      const idx = Math.min(L, Math.max(0, Math.round(p.i)));
+      const r = Math.max(1, yIn(idx) - 3), v = this.Q / (this.A[idx]*1e-6);
+      g.globalAlpha = 0.4 + 0.6*(p.z+1)/2; g.fillStyle = farbeV(v);
+      g.beginPath(); g.arc(x0+p.i, cy+p.y*r, 2.4, 0, 2*PI); g.fill();
+    }
+    g.globalAlpha = 1;
+    // Rohrwand
+    for (const sg of [-1,1]){
+      g.beginPath();
+      for (let i=0; i<=L; i++) g.lineTo(x0+i, cy+sg*yOut(i));
+      for (let i=L; i>=0; i--) g.lineTo(x0+i, cy+sg*yIn(i));
+      g.closePath(); g.fillStyle = mat.farbe; g.fill(); g.strokeStyle = mat.rand; g.lineWidth = 1; g.stroke();
+    }
+    // Messebenen + Zähler
+    g.textAlign = 'center';
+    this.markers.forEach((mx,k) => {
+      const i = Math.round(mx);
+      g.setLineDash([5,4]); g.strokeStyle = '#212529'; g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(x0+mx, cy-yOut(i)-6); g.lineTo(x0+mx, cy+yOut(i)+6); g.stroke(); g.setLineDash([]);
+      g.fillStyle = '#212529'; g.font = '600 13px Segoe UI, sans-serif';
+      g.fillText(`Messebene ${k+1}: ${this.counts[k]} Teilchen`, x0+mx, H-this.bottom+16);
+    });
+    // Beschriftung je Abschnitt
+    this.segs.forEach((it,k) => {
+      const xc = n === 1 ? x0+L/2 : x0 + L*(k ? 0.75 : 0.25);
+      const v = this.Q / flaeche(it.di);
+      g.fillStyle = '#495057'; g.font = '13px Segoe UI, sans-serif';
+      g.fillText(`${it.kurz}  ·  dᵢ = ${num(it.di,1)} mm`, xc, 17);
+      g.fillStyle = '#1971c2'; g.font = '700 16px Segoe UI, sans-serif';
+      g.fillText(`v${n===2?['₁','₂'][k]:''} = ${fix(v,2)} m/s`, xc, 38);
+    });
+    // Legende unten
+    const ly = H-14, gr = g.createLinearGradient(x0,0,x0+110,0);
+    [0,.25,.5,.75,1].forEach(t => gr.addColorStop(t, `hsl(${210-210*t},80%,45%)`));
+    g.fillStyle = gr; g.fillRect(x0, ly-6, 110, 8);
+    g.fillStyle = '#5b6878'; g.font = '12px Segoe UI, sans-serif'; g.textAlign = 'left';
+    g.fillText('langsam → schnell (≥ 2,5 m/s)', x0+118, ly+2);
+    g.textAlign = 'right';
+    g.fillText(`Zeitlupe ≈ 1 : ${Math.round(1000*sc/SPEED)}  ·  1 Punkt ≈ 0,25 ml Wasser  ·  Fließrichtung →`, this.x1, ly+2);
+    // Querschnitte rechts
+    g.strokeStyle = '#e1e6ec'; g.lineWidth = 1; g.beginPath(); g.moveTo(W-this.rw, 8); g.lineTo(W-this.rw, H-8); g.stroke();
+    const bh = H/n, maxDa = Math.max(...this.segs.map(s => s.da));
+    const cs = Math.min(sc, Math.min(this.rw-24, bh-48)/maxDa), cx = W - this.rw/2;
+    g.textAlign = 'center';
+    this.segs.forEach((it,k) => {
+      const cyc = bh*k + bh/2 + 2, Ro = it.da/2*cs, Ri = it.di/2*cs;
+      g.beginPath(); g.arc(cx,cyc,Ro,0,2*PI); g.fillStyle = MATERIAL[it.mat].farbe; g.fill(); g.strokeStyle = MATERIAL[it.mat].rand; g.stroke();
+      g.beginPath(); g.arc(cx,cyc,Ri,0,2*PI); g.fillStyle = '#a5d8ff'; g.fill();
+      g.fillStyle = '#495057'; g.font = '12px Segoe UI, sans-serif';
+      g.fillText(n === 1 ? 'Querschnitt' : `Querschnitt ${k+1}`, cx, cyc-Ro-8);
+      g.fillStyle = '#2b8a3e'; g.font = '700 14px Segoe UI, sans-serif';
+      g.fillText(`A${n===2?['₁','₂'][k]:''} = ${num(PI*it.di*it.di/4,0)} mm²`, cx, cyc+Ro+18);
+    });
+  }
+}
+
+let lastT = performance.now();
+function loop(t){
+  const dt = Math.min(0.05, (t-lastT)/1000); lastT = t;
+  for (const s of sims) if (s.cv.offsetParent !== null){ s.step(dt); s.draw(); }
+  requestAnimationFrame(loop);
+}
+
+/* ============================================================
+   Hilfen für Auswahllisten
+   ============================================================ */
+function fillMat(sel, def='cu'){
+  sel.innerHTML = Object.entries(MATERIAL).map(([k,m]) => `<option value="${k}">${m.name}</option>`).join('');
+  sel.value = def;
+}
+function fillDim(sel, mat, idx){
+  const items = MATERIAL[mat].items;
+  sel.innerHTML = items.map((it,i) => `<option value="${i}">${it.label}  (dᵢ = ${num(it.di,1)} mm)</option>`).join('');
+  sel.value = Math.min(idx, items.length-1);
+}
+
+/* ============================================================
+   Tab 1 – Grundlagen
+   ============================================================ */
+const sim1 = new PipeSim($('t1-cv'));
+fillMat($('t1-mat')); fillDim($('t1-dim'),'cu',3);
+function upd1(){
+  const it = item($('t1-mat').value, $('t1-dim').value), v = +$('t1-v').value, A = flaeche(it.di), Q = A*v;
+  $('t1-vout').textContent = fix(v,2)+' m/s';
+  $('t1-info').innerHTML = `Außendurchmesser d<sub>a</sub> = ${num(it.da,1)} mm · Wandstärke s = ${num(it.s,1)} mm<br>
+    <b>Innendurchmesser d<sub>i</sub> = d<sub>a</sub> − 2 · s = <span class="c-d">${num(it.di,1)} mm</span></b>`;
+  sim1.setze([it], Q);
+  $('t1-res').innerHTML = stat('Querschnitt A', num(A*1e6,1)+' mm²','c-a') + stat('Volumenstrom V&#775;', fix(Q*1000,3)+' l/s','c-q')
+    + stat('= in l/min', fix(Q*60000,2)+' l/min','c-q') + stat('= in m³/h', fix(Q*3600,3)+' m³/h','c-q');
+  $('t1-f').innerHTML = block('1. Querschnittsfläche berechnen', rowsFlaeche(it.di)) + block('2. Volumenstrom berechnen', rowsVolumenstrom(A, v));
+}
+$('t1-mat').addEventListener('change', () => { fillDim($('t1-dim'), $('t1-mat').value, $('t1-dim').value); upd1(); });
+$('t1-dim').addEventListener('change', upd1);
+$('t1-v').addEventListener('input', upd1);
+
+/* ============================================================
+   Tab 2 – Kontinuitätsgleichung
+   ============================================================ */
+const sim2 = new PipeSim($('t2-cv'), { bottom:56 });
+fillMat($('t2-mat')); fillDim($('t2-d1'),'cu',4); fillDim($('t2-d2'),'cu',1);
+function upd2(){
+  const mat = $('t2-mat').value, it1 = item(mat,$('t2-d1').value), it2 = item(mat,$('t2-d2').value);
+  const v1 = +$('t2-v').value, A1 = flaeche(it1.di), A2 = flaeche(it2.di), Q = A1*v1, v2 = Q/A2;
+  $('t2-vout').textContent = fix(v1,2)+' m/s';
+  sim2.setze([it1,it2], Q);
+  $('t2-res').innerHTML = stat('v<sub>1</sub> (Abschnitt 1)', fix(v1,2)+' m/s','c-v') + stat('v<sub>2</sub> (Abschnitt 2)', fix(v2,2)+' m/s','c-v')
+    + stat('Flächenverhältnis A<sub>1</sub> : A<sub>2</sub>', fix(A1/A2,2)+' : 1','c-a') + stat('V&#775; (überall gleich)', fix(Q*60000,2)+' l/min','c-q');
+  let msg = it1.di > it2.di ? `<div class="msg info">Reduzierung: Der Querschnitt wird ${fix(A1/A2,2)}-mal kleiner → das Wasser fließt ${fix(v2/v1,2)}-mal schneller.</div>`
+          : it1.di < it2.di ? `<div class="msg info">Erweiterung: Der Querschnitt wird ${fix(A2/A1,2)}-mal größer → das Wasser fließt langsamer (nur noch ${fix(v2/v1*100,0)} %).</div>`
+          : `<div class="msg info">Gleicher Querschnitt → gleiche Geschwindigkeit.</div>`;
+  if (v2 > 2) msg += `<div class="msg warn">Achtung: v<sub>2</sub> = ${fix(v2,2)} m/s – so hohe Geschwindigkeiten verursachen Strömungsgeräusche und großen Druckverlust.</div>`;
+  $('t2-msg').innerHTML = msg;
+  $('t2-f').innerHTML = block('Kontinuitätsgleichung', rowsKonti(it1.di, it2.di, v1))
+    + block('Kontrolle: Volumenstrom in beiden Abschnitten', [
+      ['Abschnitt 1', `${VQ}<sub>1</sub> = ${c('c-a','A<sub>1</sub>')} · ${c('c-v','v<sub>1</sub>')} = ${c('c-a',sig(A1,4)+' m²')} · ${c('c-v',fix(v1,2)+' m/s')} = ${c('c-q',fix(Q*60000,2)+' l/min')}`],
+      ['Abschnitt 2', `${VQ}<sub>2</sub> = ${c('c-a','A<sub>2</sub>')} · ${c('c-v','v<sub>2</sub>')} = ${c('c-a',sig(A2,4)+' m²')} · ${c('c-v',fix(v2,2)+' m/s')} = ${c('c-q',fix(A2*v2*60000,2)+' l/min')}`, 'Beide Werte sind gleich – der Volumenstrom bleibt erhalten.']
+    ]);
+}
+$('t2-mat').addEventListener('change', () => { const m = $('t2-mat').value; fillDim($('t2-d1'),m,$('t2-d1').value); fillDim($('t2-d2'),m,$('t2-d2').value); upd2(); });
+$('t2-d1').addEventListener('change', upd2);
+$('t2-d2').addEventListener('change', upd2);
+$('t2-v').addEventListener('input', upd2);
+$('t2-swap').addEventListener('click', () => { const a = $('t2-d1').value; $('t2-d1').value = $('t2-d2').value; $('t2-d2').value = a; upd2(); });
+$('t2-reset').addEventListener('click', () => sim2.resetZaehler());
+
+/* ============================================================
+   Tab 3 – Rohrdimensionierung
+   ============================================================ */
+const sim3 = new PipeSim($('t3-cv'));
+const ANW = [
+  ['Heizung – Heizkörperanbindung', 0.5],
+  ['Heizung – Verteilleitung', 0.8],
+  ['Heizung – Hauptleitung / Wärmeerzeuger', 1.0],
+  ['Trinkwasser – Stockwerks-/Anschlussleitung', 2.0],
+  ['Eigener Wert', null]
+];
+$('t3-anw').innerHTML = ANW.map((a,i) => `<option value="${i}">${a[0]}${a[1]?` (${num(a[1],1)} m/s)`:''}</option>`).join('');
+$('t3-anw').value = 1;
+fillMat($('t3-mat'));
+let sel3 = null;
+function upd3(neuWaehlen){
+  const mat = $('t3-mat').value, u = $('t3-unit').value, qx = parseNum($('t3-q').value), vmax = parseNum($('t3-vmax').value);
+  const Q = toM3s(qx,u);
+  if (!(qx > 0) || !(vmax > 0)){
+    $('t3-msg').innerHTML = `<div class="msg bad">Bitte für Volumenstrom und v<sub>max</sub> positive Zahlen eingeben (Komma oder Punkt).</div>`;
+    return;
+  }
+  const items = MATERIAL[mat].items, derf = Math.sqrt(4*Q/(PI*vmax))*1000;
+  const rec = items.findIndex(it => it.di >= derf);
+  if (neuWaehlen || sel3 === null || sel3 >= items.length) sel3 = rec >= 0 ? rec : items.length-1;
+  $('t3-msg').innerHTML = rec >= 0
+    ? `<div class="msg ok">Erforderlicher Innendurchmesser: ${fix(derf,1)} mm → Empfehlung: <b>${items[rec].kurz}</b> (d<sub>i</sub> = ${num(items[rec].di,1)} mm, v = ${fix(Q/flaeche(items[rec].di),2)} m/s)</div>`
+    : `<div class="msg bad">Erforderlicher Innendurchmesser: ${fix(derf,1)} mm – keine Dimension dieses Materials ist groß genug. Größeres Material/Rohrsystem wählen oder Volumenstrom aufteilen.</div>`;
+  $('t3-tab').innerHTML = items.map((it,i) => {
+    const v = Q/flaeche(it.di);
+    let b;
+    if (v > vmax*1.2) b = `<span class="badge bad">zu klein</span>`;
+    else if (v > vmax) b = `<span class="badge warn">grenzwertig</span>`;
+    else if (i === rec) b = `<span class="badge ok">Empfehlung</span>`;
+    else b = `<span class="badge mut">größer als nötig</span>`;
+    return `<tr data-i="${i}" class="${i===rec?'rec ':''}${i===sel3?'sel':''}"><td>${it.kurz}</td><td class="num">${num(it.di,1)}</td><td class="num">${num(PI*it.di*it.di/4,0)}</td><td class="num c-v"><b>${fix(v,2)}</b></td><td>${b}</td></tr>`;
+  }).join('');
+  const it = items[sel3], A = flaeche(it.di);
+  sim3.setze([it], Q);
+  const umr = u === 'm³/s' ? [] : [rowUmrechnen(qx,u)];
+  $('t3-f').innerHTML = block('1. Erforderlichen Innendurchmesser berechnen', [...umr, ...rowsDim(Q, vmax)])
+    + block(`2. Kontrolle mit gewählter Dimension ${it.kurz} (d<sub>i</sub> = ${num(it.di,1)} mm)`, [...rowsFlaeche(it.di).slice(1), ...rowsGeschwindigkeit(Q, A)]);
+}
+$('t3-tab').addEventListener('click', e => { const tr = e.target.closest('tr'); if (tr){ sel3 = +tr.dataset.i; upd3(false); } });
+$('t3-anw').addEventListener('change', () => { const v = ANW[$('t3-anw').value][1]; if (v) $('t3-vmax').value = num(v,1); upd3(true); });
+$('t3-vmax').addEventListener('input', () => { $('t3-anw').value = ANW.length-1; upd3(true); });
+$('t3-q').addEventListener('input', () => upd3(true));
+$('t3-unit').addEventListener('change', () => upd3(true));
+$('t3-mat').addEventListener('change', () => upd3(true));
+
+/* ============================================================
+   Tab 4 – Übungsmodus
+   ============================================================ */
+const GEN = {
+  A(){ // Volumenstrom berechnen
+    const it = pick(MATERIAL[pick(Object.keys(MATERIAL))].items), v = roundTo(rnd(0.3,2.0),0.1), u = pick(['l/s','l/min','m³/h']);
+    const A = flaeche(it.di), Q = A*v;
+    return { titel:'Volumenstrom berechnen', einheit:u, antwort:fromM3s(Q,u), nk:u==='l/min'?2:3,
+      text:`Ein Rohr <b>${it.kurz}</b> hat einen Innendurchmesser von <b>d<sub>i</sub> = ${num(it.di,1)} mm</b>. Das Wasser fließt mit <b>v = ${fix(v,1)} m/s</b>.<br>Berechne den Volumenstrom V&#775; in <b>${u}</b>.`,
+      loesung: block('1. Querschnittsfläche', rowsFlaeche(it.di)) + block('2. Volumenstrom', rowsVolumenstrom(A,v)) };
+  },
+  B(){ // Fließgeschwindigkeit berechnen
+    const it = pick(MATERIAL[pick(Object.keys(MATERIAL))].items), u = pick(['l/min','m³/h']), A = flaeche(it.di);
+    const qx = Math.max(u==='l/min'?0.5:0.05, roundTo(fromM3s(A*rnd(0.4,1.8),u), u==='l/min'?0.5:0.05));
+    const Q = toM3s(qx,u);
+    return { titel:'Fließgeschwindigkeit berechnen', einheit:'m/s', antwort:Q/A, nk:2,
+      text:`Durch ein Rohr <b>${it.kurz}</b> (d<sub>i</sub> = ${num(it.di,1)} mm) fließen <b>V&#775; = ${num(qx,2)} ${u}</b>.<br>Wie groß ist die Fließgeschwindigkeit v in <b>m/s</b>?`,
+      loesung: block('1. Querschnittsfläche', rowsFlaeche(it.di)) + block('2. Volumenstrom umrechnen und v berechnen', [rowUmrechnen(qx,u), ...rowsGeschwindigkeit(Q,A)]) };
+  },
+  C(){ // Kontinuitätsgleichung
+    const items = MATERIAL[pick(Object.keys(MATERIAL))].items;
+    let i = Math.floor(Math.random()*items.length), j;
+    do { j = Math.floor(Math.random()*items.length); } while (j === i);
+    const a = items[i], b = items[j], v1 = roundTo(rnd(0.3,1.5),0.1);
+    return { titel:'Kontinuitätsgleichung', einheit:'m/s', antwort:v1*(a.di/b.di)**2, nk:2,
+      text:`Eine Leitung geht von <b>${a.kurz}</b> (d<sub>1</sub> = ${num(a.di,1)} mm) auf <b>${b.kurz}</b> (d<sub>2</sub> = ${num(b.di,1)} mm) ${a.di>b.di?'über (Reduzierung)':'über (Erweiterung)'}.
+        Im ersten Abschnitt fließt das Wasser mit <b>v<sub>1</sub> = ${fix(v1,1)} m/s</b>.<br>Berechne die Geschwindigkeit v<sub>2</sub> in <b>m/s</b>.`,
+      loesung: block('Kontinuitätsgleichung', rowsKonti(a.di, b.di, v1)) };
+  },
+  D(){ // Dimension auswählen
+    let mat, items, qh, vmax, Q, derf, idx;
+    do {
+      mat = pick(Object.keys(MATERIAL)); items = MATERIAL[mat].items;
+      qh = roundTo(rnd(0.2,4),0.1); vmax = pick([0.5,0.8,1.0,1.5,2.0]);
+      Q = toM3s(qh,'m³/h'); derf = Math.sqrt(4*Q/(PI*vmax))*1000;
+      idx = items.findIndex(it => it.di >= derf);
+    } while (idx < 1);   // Lösung soll nicht trivial (kleinstes Rohr) sein und existieren
+    const it = items[idx];
+    return { titel:'Rohrdimension auswählen', optionen:items.map(x => `${x.kurz}  (dᵢ = ${num(x.di,1)} mm)`), antwort:idx,
+      text:`Eine Leitung aus <b>${MATERIAL[mat].name}</b> soll <b>V&#775; = ${num(qh,1)} m³/h</b> transportieren. Die Fließgeschwindigkeit darf höchstens <b>v<sub>max</sub> = ${num(vmax,1)} m/s</b> betragen.<br>Welche ist die <b>kleinste passende</b> Rohrdimension?`,
+      loesung: block('1. Erforderlichen Innendurchmesser berechnen', [rowUmrechnen(qh,'m³/h'), ...rowsDim(Q,vmax),
+          ['Auswahl', `${c('c-d','d<sub>i</sub>')} ≥ ${fix(derf,1)} mm &nbsp;→&nbsp; <b>${it.kurz}</b> (${c('c-d','d<sub>i</sub> = '+num(it.di,1)+' mm')})`,
+           `Das nächstkleinere Rohr ${items[idx-1].kurz} hat nur d<sub>i</sub> = ${num(items[idx-1].di,1)} mm – zu klein.`]])
+        + block('2. Kontrolle', rowsGeschwindigkeit(Q, flaeche(it.di))) };
+  }
+};
+let aufgabe = null, punkte = { richtig:0, versuche:0, serie:0 };
+function zeigeScore(){
+  $('q-score').innerHTML = `<span>Richtig: <b class="c-a">${punkte.richtig}</b> / ${punkte.versuche}</span><span>Serie: <b class="c-q">${punkte.serie}</b></span>`;
+}
+function neueAufgabe(){
+  const t = $('q-typ').value;
+  aufgabe = GEN[t === 'mix' ? pick(['A','B','C','D']) : t]();
+  aufgabe.gewertet = false;
+  $('q-titel').textContent = aufgabe.titel;
+  $('q-text').innerHTML = aufgabe.text;
+  $('q-answer').innerHTML = aufgabe.optionen
+    ? `<select id="q-in"><option value="">– bitte wählen –</option>${aufgabe.optionen.map((o,i) => `<option value="${i}">${o}</option>`).join('')}</select><button class="btn" id="q-check">Prüfen</button>`
+    : `<input type="text" id="q-in" inputmode="decimal" placeholder="Ergebnis eingeben" autocomplete="off"><span class="unit">${aufgabe.einheit}</span><button class="btn" id="q-check">Prüfen</button>`;
+  $('q-feedback').innerHTML = '';
+  $('q-loesung').style.display = 'none';
+  $('q-loesung').innerHTML = '<h2>Lösungsweg</h2>' + aufgabe.loesung;
+  $('q-check').addEventListener('click', pruefe);
+  $('q-in').addEventListener('keydown', e => { if (e.key === 'Enter') pruefe(); });
+  $('q-in').focus();
+}
+function pruefe(){
+  const raw = $('q-in').value;
+  let ok, exakt = '';
+  if (aufgabe.optionen){
+    if (raw === '') return;
+    ok = +raw === aufgabe.antwort;
+  } else {
+    const x = parseNum(raw);
+    if (!isFinite(x)){ $('q-feedback').innerHTML = `<div class="msg warn">Bitte eine Zahl eingeben (Komma oder Punkt sind erlaubt).</div>`; return; }
+    ok = Math.abs(x - aufgabe.antwort) <= 0.02*Math.abs(aufgabe.antwort);
+    exakt = ` Exakter Wert: ${fix(aufgabe.antwort, aufgabe.nk)} ${aufgabe.einheit}.`;
+  }
+  if (!aufgabe.gewertet){
+    aufgabe.gewertet = true; punkte.versuche++;
+    if (ok){ punkte.richtig++; punkte.serie++; } else punkte.serie = 0;
+    zeigeScore();
+  }
+  $('q-feedback').innerHTML = ok
+    ? `<div class="msg ok">✔ Richtig!${exakt}</div>`
+    : `<div class="msg bad">✘ Leider nicht richtig. Prüfe Einheiten (mm → m!) und Umrechnungen – oder lass dir den Lösungsweg anzeigen.</div>`;
+}
+$('q-new').addEventListener('click', neueAufgabe);
+$('q-typ').addEventListener('change', neueAufgabe);
+$('q-show').addEventListener('click', () => { const l = $('q-loesung'); l.style.display = l.style.display === 'none' ? 'block' : 'none'; });
+
+/* ============================================================
+   Navigation, Pause-Knöpfe, Start
+   ============================================================ */
+$('nav').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('active', x === b));
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.id === b.dataset.tab));
+});
+const SIMS = { sim1, sim2, sim3 };
+document.querySelectorAll('.pause').forEach(b => b.addEventListener('click', () => {
+  const s = SIMS[b.dataset.sim]; s.paused = !s.paused; b.textContent = s.paused ? '▶ Weiter' : '⏸ Pause';
+}));
+
+upd1(); upd2(); upd3(true); zeigeScore(); neueAufgabe();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
